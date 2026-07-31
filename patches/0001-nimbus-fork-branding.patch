@@ -1,0 +1,36 @@
+Subject: [PATCH] Nimbus: fork branding (user-visible app + widget names)
+
+Replaces the upstream "Chromium" product strings with the Nimbus name.
+
+Why a patch and not a GN arg: unlike the Android package id (which is the
+declared arg chrome_public_manifest_package and is set in args/common.gni),
+these user-visible strings are plain Android string resources with no build-time
+override hook, so they must be edited.
+
+File note: this lives in res_chromium_base/, NOT res_chromium/. Older fork
+guides (and most search results) still reference chrome/android/java/
+res_chromium/values/channel_constants.xml -- that path no longer exists at this
+revision; the directory was renamed. Verified against the pinned revision.
+
+Rebranding: change all four strings here plus BROWSER_NAME in
+config/branding.env and chrome_public_manifest_package in args/common.gni.
+
+Risk: none. String-resource-only change, no logic touched.
+---
+diff --git a/chrome/android/java/res_chromium_base/values/channel_constants.xml b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+index cc1f2a30..1a1e0ae8 100644
+--- a/chrome/android/java/res_chromium_base/values/channel_constants.xml
++++ b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+@@ -7,8 +7,8 @@ found in the LICENSE file.
+ 
+ <resources xmlns:android="http://schemas.android.com/apk/res/android">
+     <!-- The application name displayed to the user. -->
+-    <string name="app_name" translatable="false">Chromium</string>
+-    <string name="bookmark_widget_title" translatable="false">Chromium bookmarks</string>
+-    <string name="search_widget_title" translatable="false">Chromium search</string>
+-    <string name="quick_action_search_widget_title" translatable="false">Chromium quick action search</string>
++    <string name="app_name" translatable="false">Nimbus</string>
++    <string name="bookmark_widget_title" translatable="false">Nimbus bookmarks</string>
++    <string name="search_widget_title" translatable="false">Nimbus search</string>
++    <string name="quick_action_search_widget_title" translatable="false">Nimbus quick action search</string>
+ </resources>

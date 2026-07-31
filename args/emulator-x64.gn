@@ -1,0 +1,5 @@
+# Nimbus: x86-64 profile for running in the Android emulator on a dev machine.
+#
+# Target: chrome_public_apk
+
+target_cpu = "x64"

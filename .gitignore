@@ -1,0 +1,29 @@
+# Chromium checkout and depot_tools. Tens of GB -- never commit these.
+/.chromium/
+/chromium/
+/src/
+
+# Marker written by scripts/apply-patches.sh into the checkout's parent.
+.nimbus-applied
+
+# Signed/packaged output from scripts/package.sh
+/dist/
+
+# Keystores and signing secrets. Committing one of these is unrecoverable:
+# anyone with the key can ship an update to your users.
+*.jks
+*.keystore
+*.p12
+*.pem
+key.properties
+
+# Editor / OS noise
+*.swp
+*~
+.DS_Store
+.idea/
+.vscode/
+
+# Patch tooling leftovers
+*.orig
+*.rej

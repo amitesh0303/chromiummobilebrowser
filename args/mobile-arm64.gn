@@ -1,0 +1,7 @@
+# Nimbus: primary shipping profile. 64-bit phone/tablet, standard mobile UI.
+#
+# Target: chrome_public_apk
+# This is the profile to use unless you specifically want the experimental
+# extension build (see extensions-arm64.gn).
+
+target_cpu = "arm64"

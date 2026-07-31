@@ -1,0 +1,67 @@
+Subject: [PATCH] Nimbus: opt into bottom-oriented mobile UI + gesture defaults
+
+Flips four upstream Android UI features from DISABLED to ENABLED by default so
+the shipped browser boots with the bottom-anchored, one-handed layout that
+defines browsers like Quetta, instead of Chrome's top-anchored default.
+
+  kAndroidBottomBar             bottom browsing bar (one-handed reach)
+  kTabBottomSheet               tab switcher as a bottom sheet
+  kTabBottomSheetResizeWebview  resizes web contents for the sheet above.
+                                Enabled together with kTabBottomSheet on
+                                purpose: enabling the sheet alone lets it
+                                overlap page content instead of reflowing it.
+  kEnableSwipeToSwitchPane      horizontal swipe between hub panes
+
+=== RISK: READ BEFORE SHIPPING ===
+These are DISABLED upstream because they are still under active development, not
+because of a policy choice. Turning them on means opting into unfinished work:
+expect layout glitches, and expect them to churn or disappear on rebase. Verify
+on a device before any release, and drop individual flags from this patch if
+they misbehave.
+
+This patch only changes DEFAULTS. It grants no capability that the binary
+lacks: every one of these can already be toggled at runtime via chrome://flags
+with no patch at all. That makes this the cheapest possible patch to revert.
+Delete it from patches/series and you are back to upstream behaviour.
+
+=== Deliberately NOT flipped here ===
+  kAndroidThemeResourceProvider  theming *infrastructure*, not a user-facing
+                                 theme switch. It is incomplete at this
+                                 revision and enabling it changes how
+                                 resources resolve app-wide, a far larger blast
+                                 radius than a layout flag. Real user-facing
+                                 theming belongs in a proper settings surface
+                                 (see docs/ROADMAP.md).
+diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
+index 2d8dbb43..6e3d011f 100644
+--- a/chrome/browser/flags/android/chrome_feature_list.cc
++++ b/chrome/browser/flags/android/chrome_feature_list.cc
+@@ -612,7 +612,7 @@ BASE_FEATURE(kAndroidActorTaskTimeout, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kAndroidAppIntegrationMultiDataSource, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kAndroidAppRatingPrompt, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kAndroidAtomsLogging, base::FEATURE_DISABLED_BY_DEFAULT);
+-BASE_FEATURE(kAndroidBottomBar, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kAndroidBottomBar, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kAndroidBricksNativePage, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kAndroidContextMenuDisabledMenuItems, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kAndroidContextMenuNewActions, base::FEATURE_ENABLED_BY_DEFAULT);
+@@ -758,7 +758,7 @@ BASE_FEATURE(kEnableAndroidSidePanelDevFeature, base::FEATURE_DISABLED_BY_DEFAUL
+ BASE_FEATURE(kEnableAndroidSidePanelLogs, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kEnableBrowserWindowInterfaceForCustomTabActivity, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kEnableEscapeHandlingForSecondaryActivities, base::FEATURE_ENABLED_BY_DEFAULT);
+-BASE_FEATURE(kEnableSwipeToSwitchPane, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kEnableSwipeToSwitchPane, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kEnableToolbarPositioningInResizeMode, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kEnableXAxisActivityTransition, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kEnforceIncognitoIsolation, base::FEATURE_DISABLED_BY_DEFAULT);
+@@ -859,8 +859,8 @@ BASE_FEATURE(kStartSurfaceReturnTime, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kSubmenusInAppMenu, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kSubmenusInAppMenuLff, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kTabAndroidGracefulShutdown, base::FEATURE_DISABLED_BY_DEFAULT);
+-BASE_FEATURE(kTabBottomSheet, base::FEATURE_DISABLED_BY_DEFAULT);
+-BASE_FEATURE(kTabBottomSheetResizeWebview, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kTabBottomSheet, base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kTabBottomSheetResizeWebview, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kTabClosureMethodRefactor, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kTabSearchForDesktop, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kTabSharingToolbarAndroid, base::FEATURE_DISABLED_BY_DEFAULT);

@@ -1,0 +1,5 @@
+# Nimbus: 32-bit ARM profile, for older/low-end devices.
+#
+# Target: chrome_public_apk
+
+target_cpu = "arm"

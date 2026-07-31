@@ -1,0 +1,49 @@
+Subject: [PATCH] Nimbus: quieter privacy defaults (background UMA, in-product surveys)
+
+Turns two upstream-ENABLED behaviours off by default:
+
+  kUmaBackgroundSessions      allows UMA metrics sessions to be recorded while
+                              the browser is only running in the background.
+  kChromeSurveyNextAndroid    in-product (HaTS) survey prompts, which both
+                              interrupt the user and involve a network call to
+                              fetch/report survey state.
+
+=== Scope: what this does and does not do ===
+This is defence-in-depth, not a privacy guarantee, and it is important not to
+oversell it. UMA is opt-in, so on a build where the user never consented these
+flags were mostly moot already. What this buys you is that the *default* build
+does not carry background-session metrics or survey plumbing switched on.
+
+The complementary half of this lives in args/common.gni, which sets
+use_official_google_api_keys = false so the binary ships without credentials for
+Google endpoints in the first place.
+
+Real, thorough de-Googling (removing the connections rather than disabling the
+features that use them) is a much larger effort. See docs/ROADMAP.md; do not
+read this patch as having done it.
+
+=== Risk ===
+Low. Both changes DISABLE functionality rather than enabling unfinished code,
+which is the safe direction: there is no half-built code path being switched on.
+diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
+index 2d8dbb43..fee8a11b 100644
+--- a/chrome/browser/flags/android/chrome_feature_list.cc
++++ b/chrome/browser/flags/android/chrome_feature_list.cc
+@@ -714,7 +714,7 @@ BASE_FEATURE(kCctTabResumption, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kChangeUnfocusedPriority, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kChromeItemPickerUi, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kChromeNativeUrlOverriding, base::FEATURE_DISABLED_BY_DEFAULT);
+-BASE_FEATURE(kChromeSurveyNextAndroid, base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kChromeSurveyNextAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kClampAutomotiveScaling, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kClankGlicContextMenu, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kClankStartupLatencyInjection, base::FEATURE_DISABLED_BY_DEFAULT);
+@@ -886,7 +886,7 @@ BASE_FEATURE(kToolbarTabletResizeRefactor, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kTouchToSearchCallout, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kTrustedWebActivityContactsDelegation, base::FEATURE_DISABLED_BY_DEFAULT);
+ // If enabled, keep logging and reporting UMA while chrome is backgrounded.
+-BASE_FEATURE(kUmaBackgroundSessions,"UMABackgroundSessions", base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kUmaBackgroundSessions,"UMABackgroundSessions", base::FEATURE_DISABLED_BY_DEFAULT);
+ // Correctness fixes to Activity tagging for UMA sessions.
+ BASE_FEATURE(kUmaSessionCorrectnessFixes, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kUniversalKeyboardHandling, base::FEATURE_ENABLED_BY_DEFAULT);

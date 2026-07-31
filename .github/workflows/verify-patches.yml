@@ -1,0 +1,83 @@
+name: verify-patches
+
+# Cheap gate that runs on every push/PR: proves patches/series still applies
+# cleanly to the pinned Chromium revision.
+#
+# This does NOT compile anything. It uses a blobless, shallow, sparse clone that
+# fetches only the handful of files the series touches, so it finishes in well
+# under a minute on a free runner instead of needing a 100GB checkout.
+# Compilation is covered by build-apk.yml.
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "patches/**"
+      - "config/upstream.env"
+      - "scripts/**"
+      - ".github/workflows/verify-patches.yml"
+  pull_request:
+    paths:
+      - "patches/**"
+      - "config/upstream.env"
+      - "scripts/**"
+      - ".github/workflows/verify-patches.yml"
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show pinned upstream revision
+        run: |
+          cat config/upstream.env
+
+      - name: Verify patch series applies to pinned Chromium
+        run: bash scripts/verify-patches.sh
+
+  # Guards the invariant that broke once during development: a patch header line
+  # beginning with "--- " is parsed by git-apply as a diff file marker, which
+  # silently corrupts the patch. Cheap to check, so check it.
+  lint-patch-headers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reject '--- ' lines in patch headers
+        run: |
+          set -euo pipefail
+          rc=0
+          for p in patches/*.patch; do
+            # Everything before the first real diff hunk is the header.
+            header="$(sed '/^diff --git /,$d' "$p")"
+            if printf '%s\n' "$header" | grep -nE '^--- ' ; then
+              echo "::error file=$p::header contains a line starting with '--- ', which git-apply misreads as a file marker. Use '===' for section rules."
+              rc=1
+            fi
+          done
+          exit $rc
+
+      - name: Check every patch is listed in series, and vice versa
+        run: |
+          set -euo pipefail
+          # Patches present on disk but never applied are silently dead code;
+          # entries in series with no file are caught by verify-patches.sh, but
+          # checking both directions here gives a clearer message.
+          rc=0
+          for p in patches/*.patch; do
+            b="$(basename "$p")"
+            if ! grep -qE "^[[:space:]]*${b}[[:space:]]*(#.*)?$" patches/series; then
+              echo "::error file=$p::$b exists but is not listed in patches/series"
+              rc=1
+            fi
+          done
+          exit $rc
+
+      - name: Shell lint
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          shellcheck -S warning scripts/*.sh

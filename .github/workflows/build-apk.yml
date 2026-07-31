@@ -1,0 +1,147 @@
+name: build-apk
+
+# Builds a real Chromium-based APK. This is the expensive workflow.
+#
+# =============================================================================
+# RUNNER REQUIREMENTS -- READ BEFORE ENABLING
+# =============================================================================
+# A GitHub-hosted `ubuntu-latest` runner CANNOT do this job. Its limits are far
+# below what a Chromium Android build needs:
+#
+#            needed                        ubuntu-latest
+#   disk     ~150 GB (checkout + out/)     ~14 GB free (~45 GB after cleanup)
+#   time     6-10 h cold on 8 cores        6 h hard job limit
+#
+# So this workflow defaults to a self-hosted runner. Your realistic options:
+#
+#   1. Self-hosted runner (recommended). A machine with >=16 cores, >=32 GB RAM
+#      and >=250 GB SSD. Label it `chromium-builder`.
+#   2. A large GitHub-hosted runner with an attached large disk, if your plan
+#      offers one big enough. Still likely to exceed 6 h on a cold build, so
+#      you must have a warm ccache and a persistent checkout.
+#
+# Either way, keep the Chromium checkout PERSISTENT between runs (that is what
+# CHROMIUM_DIR below is for). A cold sync + cold build on every push is not a
+# workable CI model for Chromium; incremental rebuilds are minutes.
+# =============================================================================
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Build profile (args/<profile>.gn)"
+        required: true
+        default: "mobile-arm64"
+        type: choice
+        options:
+          - mobile-arm64
+          - mobile-arm32
+          - emulator-x64
+          - extensions-arm64
+      runner:
+        description: "Runner label to execute on"
+        required: true
+        default: "chromium-builder"
+        type: string
+      resync:
+        description: "Re-run gclient sync before building (slow; needed after bumping config/upstream.env)"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 1440
+
+    env:
+      # Persistent location for the Chromium checkout, deliberately OUTSIDE the
+      # workspace so actions/checkout does not wipe it between runs.
+      CHROMIUM_DIR: ${{ runner.tool_cache }}/chromium-nimbus
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Report machine capacity
+        run: |
+          echo "cores: $(nproc)"
+          free -h || true
+          df -h . "$CHROMIUM_DIR" 2>/dev/null || df -h .
+          echo
+          echo "Chromium needs ~150GB free and many hours on a cold build."
+          echo "If the disk figure above is small, this job will fail late and waste time."
+
+      - name: Verify patch series before spending hours on a build
+        run: bash scripts/verify-patches.sh
+
+      - name: Bootstrap depot_tools
+        run: bash scripts/bootstrap.sh
+
+      # Deliberately a shell check rather than `hashFiles(...)`: hashFiles only
+      # resolves paths inside GITHUB_WORKSPACE, and the checkout lives outside it
+      # (so it survives actions/checkout). hashFiles would always return '' here
+      # and force a multi-hour resync on every run.
+      - name: Decide whether a sync is needed
+        id: syncneeded
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          source config/upstream.env
+          need=1
+          if [[ -d "$CHROMIUM_DIR/src/.git" ]]; then
+            have="$(git -C "$CHROMIUM_DIR/src" rev-parse HEAD 2>/dev/null || echo none)"
+            echo "checkout is at: $have"
+            echo "pinned:         $CHROMIUM_REVISION"
+            [[ "$have" == "$CHROMIUM_REVISION" ]] && need=0
+          else
+            echo "no existing checkout at $CHROMIUM_DIR/src"
+          fi
+          if [[ "${{ inputs.resync }}" == "true" ]]; then
+            echo "resync requested explicitly"
+            need=1
+          fi
+          echo "need=$need" >> "$GITHUB_OUTPUT"
+          echo "sync needed: $need"
+
+      - name: Sync Chromium to the pinned revision
+        if: steps.syncneeded.outputs.need == '1'
+        run: bash scripts/sync.sh
+
+      - name: Apply Nimbus patch series
+        run: bash scripts/apply-patches.sh --reset
+
+      - name: Build ${{ inputs.profile }}
+        run: bash scripts/build.sh "${{ inputs.profile }}"
+
+      - name: Collect APK
+        id: collect
+        run: |
+          set -euo pipefail
+          apk="$CHROMIUM_DIR/src/out/${{ inputs.profile }}/apks/ChromePublic.apk"
+          if [[ ! -f "$apk" ]]; then
+            echo "::error::expected APK not found at $apk"
+            exit 1
+          fi
+          mkdir -p dist
+          # Name the artifact after the profile and upstream version so a
+          # downloaded APK is self-describing.
+          # shellcheck disable=SC1091
+          source config/upstream.env
+          out="dist/Nimbus-${CHROMIUM_VERSION}-${{ inputs.profile }}-unsigned.apk"
+          cp "$apk" "$out"
+          echo "apk=$out" >> "$GITHUB_OUTPUT"
+          ls -lh "$out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nimbus-${{ inputs.profile }}-apk
+          path: ${{ steps.collect.outputs.apk }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Signing reminder
+        run: |
+          echo "This artifact is signed with Chromium's checked-in PUBLIC debug key."
+          echo "That key is not secret, so anyone can forge an update to it."
+          echo "Do not distribute it. Re-sign with your own release key:"
+          echo "  scripts/package.sh ${{ inputs.profile }} /path/to/your.jks"

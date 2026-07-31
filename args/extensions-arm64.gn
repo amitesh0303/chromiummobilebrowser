@@ -1,0 +1,46 @@
+# Nimbus: EXPERIMENTAL "Kiwi-style" profile with Chromium extension support.
+#
+# Target: chrome_public_apk
+#
+# ---------------------------------------------------------------------------
+# READ THIS BEFORE USING THIS PROFILE
+# ---------------------------------------------------------------------------
+# This is the closest upstream equivalent to what Kiwi Browser achieved with a
+# large custom patch set. Since ~M130 Chromium carries first-party, in-progress
+# support for extensions on Android behind two declared GN args, so we can turn
+# it on with build config instead of maintaining invasive patches.
+#
+# Verified at the pinned revision in extensions/buildflags/buildflags.gni:
+#     enable_desktop_android_extensions = is_desktop_android
+#     enable_extensions_core = enable_extensions || enable_desktop_android_extensions
+#
+# Upstream's own comment on that flag describes it as experimental, unstable and
+# liable to crash at any time. Treat this profile as a prototype, not a
+# shippable build. Do not hand it to users as a stable browser.
+#
+# TRADE-OFF YOU ARE MAKING:
+# is_desktop_android = true is what gates the extension code paths, but it also
+# selects desktop-flavoured defaults and UI (tab strip, desktop-style surfaces)
+# rather than the phone UI. So this profile is NOT "mobile UI + extensions" --
+# that combination is exactly the hard part that Kiwi hand-patched, and it is
+# not achievable through build args alone. Enabling extensions without
+# is_desktop_android is not supported upstream and is not expected to link.
+#
+# If you need mobile-UI-plus-extensions, that is a genuine patch-development
+# effort against chrome/android and chrome/browser/extensions, and it needs a
+# working build loop (see docs/ROADMAP.md).
+# ---------------------------------------------------------------------------
+
+target_cpu = "arm64"
+
+is_desktop_android = true
+enable_desktop_android_extensions = true
+
+# Extension prototypes are not stable enough for an official build; official
+# builds also enable optimisations that have tripped over the in-progress
+# extension code. Keep this profile non-official.
+is_official_build = false
+
+# Give this profile its own package so it can be installed alongside the
+# real mobile build without uninstalling it.
+chrome_public_manifest_package = "com.nimbus.browser.ext"

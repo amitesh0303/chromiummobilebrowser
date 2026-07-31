@@ -1,0 +1,52 @@
+# Shared GN args for all Nimbus build profiles.
+#
+# This file is a FRAGMENT, not a standalone args.gn. scripts/build.sh
+# concatenates common.gni + <profile>.gn into out/<profile>/args.gn. This avoids
+# GN import() path problems caused by keeping these files outside the Chromium
+# source tree.
+#
+# Every arg below was verified to exist as a declare_args() entry at the pinned
+# revision (see config/upstream.env). Unknown args make `gn gen` fail hard, so
+# do not add args here without checking them against the real tree first:
+#   gn args --list out/<dir> | grep <arg>
+
+target_os = "android"
+
+# --- Release/optimisation -----------------------------------------------------
+is_debug = false
+is_official_build = true
+
+# 0 = no debug symbols. Keeps the APK small and cuts link time dramatically.
+# Raise to 1 if you need usable stack traces.
+symbol_level = 0
+
+dcheck_always_on = false
+
+# --- Fork identity ------------------------------------------------------------
+# chrome_public_manifest_package is a declare_arg in
+# chrome/android/chrome_public_apk_tmpl.gni, so branding the package needs NO
+# patch -- it is set here.
+#
+# IMPORTANT (verified by reading chrome_public_apk_tmpl.gni at the pinned rev):
+# that declare_args() block does
+#     } else if (android_channel != "default") {
+#       chrome_public_manifest_package += "." + android_channel
+#     }
+# Because GN applies overrides *before* the rest of the block runs, setting
+# android_channel to anything other than "default" would silently append a
+# suffix and give you "com.nimbus.browser.stable". Keep android_channel at
+# "default" unless you actually want that suffix.
+chrome_public_manifest_package = "com.nimbus.browser"
+android_channel = "default"
+
+# --- Privacy defaults ---------------------------------------------------------
+# Build without Google's official API keys, so the binary has no baked-in
+# credentials for sync//safebrowsing-reporting endpoints. Expect a benign
+# "missing API keys" warning at runtime; that is intentional.
+use_official_google_api_keys = false
+
+# NOTE: deliberately NOT set here, despite appearing in many older fork guides:
+#   enable_nacl      -- NaCl has been removed from Chromium; components/nacl/
+#                       no longer exists at this revision, so setting it fails.
+#   enable_reporting -- could not be confirmed as a declare_arg at this
+#                       revision. Verify before adding.

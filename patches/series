@@ -1,0 +1,15 @@
+# Nimbus patch series, applied top to bottom by scripts/apply-patches.sh.
+#
+# Blank lines and lines starting with '#' are ignored.
+# Order matters: keep low-level/build patches before UI patches.
+#
+# Every patch here is verified to apply cleanly to the revision pinned in
+# config/upstream.env. CI enforces this on every push
+# (.github/workflows/verify-patches.yml).
+
+0001-nimbus-fork-branding.patch
+0002-nimbus-mobile-ui-defaults.patch
+
+# 0003 touches the same file as 0002 (chrome_feature_list.cc) but different
+# hunks, so it must stay after it.
+0003-nimbus-privacy-defaults.patch
